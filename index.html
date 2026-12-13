@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#b45309" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GVH Society" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Golden Valley Heights — Society Management Portal</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://www.gstatic.com/charts/loader.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"
+          onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.appendChild(s);"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+
+<header>
+  <div class="header-wrap">
+    <div class="header-top-bar">
+      <!-- Image Mode -->
+      <div id="headerImageMode">
+        <img id="headerBanner" class="header-banner-img" src="Header.jpg" alt="Golden Valley Heights Header"
+             onerror="document.getElementById('headerImageMode').classList.add('hidden'); document.getElementById('headerTextMode').classList.remove('hidden');" />
+      </div>
+
+      <!-- Editable Text + Logo Mode -->
+      <div id="headerTextMode" class="editable-header-brand hidden">
+        <img id="siteLogo" alt="Society Logo" class="hidden" />
+        <div>
+          <h1 id="siteTitle">GOLDEN VALLEY HEIGHTS</h1>
+          <small id="headerSubtitle">Residential Welfare Society</small>
+        </div>
+      </div>
+
+      <div id="authControls">
+        <button class="btn" type="button" onclick="openAuthModal('login')">Login / Sign Up</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="apiErrorBanner" class="card hidden" style="background:#fef2f2;border:2px solid #dc2626;color:#991b1b;"></div>
+
+  <!-- PUBLIC HOME VIEW -->
+  <section id="publicView">
+    <div class="committee-hero">
+      <div class="committee-hero-content">
+        <span class="hero-eyebrow">🏛️ Managing Committee</span>
+        <h2 id="welcomeHeading">Current Managing Committee</h2>
+        <p id="welcomeSubtext" class="hero-subtext"></p>
+      </div>
+      <div class="hero-stat-pill">
+        <span class="hero-stat-icon">🏢</span>
+        <span id="flatCountBadge">Total Registered Flats: --</span>
+      </div>
+    </div>
+    <div id="committeeGrid" class="committee-grid"></div>
+  </section>
+
+  <!-- AUTHENTICATED PORTAL VIEW -->
+  <section id="portalView" class="hidden">
+    <div class="card flex-between">
+      <div>
+        <h2 id="portalWelcome">Welcome</h2>
+        <span class="badge" id="portalRoleBadge"></span>
+      </div>
+      <div class="action-group">
+        <button id="installAppBtn" class="btn btn-outline hidden" type="button" onclick="triggerPwaInstall()">📲 Install App</button>
+        <button id="enablePushBtn" class="btn btn-outline" type="button" onclick="enableMobilePushNotifications()">🔔 Enable Mobile Alerts</button>
+        <button id="notifBellBtn" class="btn btn-outline notif-bell-btn" type="button" onclick="openNotifDrawer()">
+          🔔 Alerts <span id="notifBadgeCount" class="notif-badge hidden">0</span>
+        </button>
+        <button id="refreshDataBtn" class="btn btn-outline" type="button" onclick="refreshDashboard(true, this)">🔄 Refresh</button>
+        <button class="btn btn-danger" type="button" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <div id="portalTabs" class="tabs"></div>
+    <div id="portalContent"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="footer-wrap">
+    <!-- Image Mode -->
+    <div id="footerImageMode">
+      <img id="footerBanner" class="footer-banner-img" src="Footer.jpg" alt="Golden Valley Heights Footer"
+           onerror="document.getElementById('footerImageMode').classList.add('hidden'); document.getElementById('footerTextMode').classList.remove('hidden');" />
+    </div>
+
+    <!-- Editable Text Mode (populated dynamically from Site_Settings) -->
+    <div id="footerTextMode" class="footer-rule hidden">
+      <p id="footerAddress" class="footer-addr">Plot No 101-103, Rodu Ram Nagar, Patrakar Colony, Mansarovar, Jaipur, Rajasthan. 302020</p>
+      <p id="footerEmail" class="footer-email">Email at: gvhrw.society.jpr@gmail.com</p>
+      <p id="footerReg" class="footer-reg">Sanstha Aadhaar Number (SAN): [Configured in Site_Settings] &nbsp;|&nbsp; Society Registration Number: COOP/2024/JAIPUR/500098</p>
+    </div>
+  </div>
+</footer>
+
+<!-- LOGIN / SIGNUP MODAL -->
+<div id="authModal" class="modal-backdrop hidden">
+  <div class="modal auth-modal-modern">
+    <div class="auth-modal-banner">
+      <div class="auth-brand-badge">🏢</div>
+      <div>
+        <h3 id="authModalTitle">Welcome Back</h3>
+        <p class="auth-subtitle">Golden Valley Heights Society Portal</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeAuthModal()" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="auth-modal-body">
+      <div class="auth-segmented-tabs">
+        <button class="auth-seg-btn active" id="tabLoginBtn" type="button" onclick="switchAuthTab('login')">Sign In</button>
+        <button class="auth-seg-btn" id="tabSignupBtn" type="button" onclick="switchAuthTab('signup')">New Sign Up</button>
+      </div>
+
+      <!-- LOGIN FORM (Dependent Dropdown + Admin Textbox) -->
+      <form id="loginForm" autocomplete="off" onsubmit="submitLogin(event)">
+        <div class="input-group">
+          <label for="loginRole">Portal Role</label>
+          <div class="input-icon-wrap">
+            <span class="input-icon">🛡️</span>
+            <select id="loginRole" onchange="onLoginRoleChange()">
+              <option value="Member">Member (Flat Owner)</option>
+              <option value="Society">Society (Committee Position)</option>
+              <option value="Tenant">Tenant</option>
+              <option value="Admin">Admin</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label id="loginIdLabel" for="loginIdSelect">Select Flat No.</label>
+          <div class="input-icon-wrap">
+            <span class="input-icon">👤</span>
+            <select id="loginIdSelect" required></select>
+            <input id="loginIdInput" class="hidden" autocomplete="off" placeholder="Enter Admin username" />
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="loginPassword">Password</label>
+          <div class="input-icon-wrap">
+            <span class="input-icon">🔒</span>
+            <input id="loginPassword" type="password" autocomplete="new-password" required placeholder="Enter your password" />
+            <button type="button" class="pw-toggle-btn" onclick="togglePw('loginPassword', this)" title="Show/Hide Password">👁️</button>
+          </div>
+        </div>
+
+        <button class="btn auth-submit-btn full-width" type="submit">
+          <span>Secure Login</span>
+          <span class="btn-arrow">→</span>
+        </button>
+        <p id="loginMsg" class="form-msg error-text"></p>
+      </form>
+
+      <!-- SIGNUP FORM (Members & Tenants Only + Flat Dropdown from FLAT Details) -->
+      <form id="signupForm" autocomplete="off" class="hidden" onsubmit="submitSignup(event)">
+        <div class="input-group">
+          <label for="suRole">Sign Up As</label>
+          <div class="input-icon-wrap">
+            <span class="input-icon">🛡️</span>
+            <select id="suRole" onchange="onSignupRoleChange()">
+              <option value="Member">Member (Flat Owner)</option>
+              <option value="Tenant">Tenant (Owner + Admin Approval)</option>
+            </select>
+          </div>
+          <small id="suApprovalHint" class="muted-text" style="display:block;font-size:0.75rem;margin-top:0.25rem;"></small>
+        </div>
+
+        <div class="auth-two-col">
+          <div class="input-group">
+            <label for="suFlatNo">Flat No.</label>
+            <select id="suFlatNo" required></select>
+          </div>
+          <div class="input-group">
+            <label for="suMobile">Mobile Number</label>
+            <input id="suMobile" type="tel" minlength="10" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" oninput="enforce10Digits(this)" required placeholder="10-digit mobile" />
+            <small id="suMobile_err" class="error-text" style="font-size:0.72rem;display:block;"></small>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="suName">Full Name</label>
+          <div class="input-icon-wrap">
+            <span class="input-icon">👤</span>
+            <input id="suName" required placeholder="Enter your full name" />
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="suPassword">Create Password</label>
+          <div class="input-icon-wrap">
+            <span class="input-icon">🔒</span>
+            <input id="suPassword" type="password" autocomplete="new-password" minlength="4" required placeholder="Create portal password" />
+            <button type="button" class="pw-toggle-btn" onclick="togglePw('suPassword', this)" title="Show/Hide Password">👁️</button>
+          </div>
+        </div>
+
+        <button class="btn auth-submit-btn auth-signup-btn full-width" type="submit">
+          <span id="suSubmitLabel">Request Admin Approval</span>
+          <span class="btn-arrow">→</span>
+        </button>
+        <p id="signupMsg" class="form-msg"></p>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- PRE-LANDING PENDENCY ALERT POPUP (MEMBERS & TENANTS) -->
+<div id="pendencyModal" class="modal-backdrop hidden">
+  <div class="modal pendency-modal-box">
+    <div class="pendency-modal-header">
+      <div class="pendency-modal-icon">⚠️</div>
+      <div>
+        <h3>Maintenance Pendency Alert</h3>
+        <p id="pendencyModalSubtitle" class="pendency-modal-sub">Action Required</p>
+      </div>
+    </div>
+    <div class="pendency-modal-body">
+      <p id="pendencyModalGreeting" style="font-weight:600;color:#0f172a;margin-bottom:0.75rem;"></p>
+      <div id="pendencyModalAmountBox" class="pendency-modal-amount-box"></div>
+      <div id="pendencyModalDetails" class="pendency-modal-details"></div>
+      <button class="btn pendency-ok-btn full-width" type="button" onclick="acknowledgePendencyModal()">
+        OK — Proceed to Home Page
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 8-PAGE KYSM FORM POPUP MODAL -->
+<div id="kysmModal" class="modal-backdrop hidden">
+  <div class="modal kysm-modal-box">
+    <div class="kysm-modal-header">
+      <div>
+        <h3>📋 Know Your Society Member (KYSM) Form</h3>
+        <p id="kysmModalSub" class="kysm-modal-sub">Golden Valley Heights Residential Welfare Society</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeKysmModal()" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="kysm-step-bar" id="kysmStepBar"></div>
+    <div id="kysmRefillAlert" class="kysm-refill-note hidden"></div>
+
+    <div class="kysm-modal-body" id="kysmPageContent"></div>
+
+    <div class="kysm-modal-footer">
+      <button id="kysmPrevBtn" class="btn btn-outline" type="button" onclick="kysmNav(-1)">← Previous</button>
+      <div style="display:flex;gap:0.55rem;flex-wrap:wrap;">
+        <button id="kysmSaveDraftBtn" class="btn kysm-draft-btn" type="button" onclick="saveKysmProgress(false)">💾 Save Draft (Partial)</button>
+        <button id="kysmNextBtn" class="btn" type="button" onclick="kysmNav(1)">Next →</button>
+        <button id="kysmSubmitBtn" class="btn btn-success hidden" type="button" onclick="saveKysmProgress(true)">✓ Submit Final KYSM Form</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FULL CELL CONTENT VIEWER MODAL (GOOGLE SHEETS EXPLORER) -->
+<div id="cellViewerModal" class="modal-backdrop hidden">
+  <div class="modal cell-viewer-box">
+    <div class="kysm-modal-header">
+      <div>
+        <h3 id="cellViewerTitle">Cell Details</h3>
+        <p id="cellViewerSub" class="kysm-modal-sub"></p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeCellViewer()" aria-label="Close">&times;</button>
+    </div>
+    <div class="kysm-modal-body">
+      <pre id="cellViewerText" class="cell-viewer-pre"></pre>
+    </div>
+    <div class="kysm-modal-footer">
+      <button class="btn btn-outline" type="button" onclick="copyCellViewerText()">📋 Copy Full Text</button>
+      <button class="btn" type="button" onclick="closeCellViewer()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIVE PUSH FLASH TOAST -->
+<div id="liveFlashToast" class="live-flash-toast hidden" onclick="openNotifDrawer()"></div>
+
+<!-- NOTIFICATION CENTER DRAWER MODAL -->
+<div id="notifModal" class="modal-backdrop hidden">
+  <div class="modal cell-viewer-box">
+    <div class="kysm-modal-header">
+      <div>
+        <h3>🔔 Mobile &amp; Portal Notifications</h3>
+        <p id="notifModalSub" class="kysm-modal-sub">Notices, Polls &amp; Maintenance Pendency Alerts</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeNotifDrawer()" aria-label="Close">&times;</button>
+    </div>
+    <div class="kysm-modal-body" id="notifListContainer"></div>
+    <div class="kysm-modal-footer">
+      <button class="btn btn-outline" type="button" onclick="enableMobilePushNotifications()">📲 Enable / Re-Sync Push</button>
+      <button class="btn" type="button" onclick="closeNotifDrawer()">Close</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

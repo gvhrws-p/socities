@@ -1,0 +1,24 @@
+{
+  "name": "Golden Valley Heights Society Portal",
+  "short_name": "GVH Society",
+  "description": "Golden Valley Heights Residential Welfare Society \u2014 Accounts, Notices, Polls, KYSM & Alerts",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f9",
+  "theme_color": "#b45309",
+  "icons": [
+    {
+      "src": "Header.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "Header.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
